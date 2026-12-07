@@ -9,6 +9,10 @@ import {
   updateMemberRole,
   removeMember,
 } from '../controllers/workspaceController.js';
+import {
+  createProject,
+  getWorkspaceProjects,
+} from '../controllers/projectController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { requireWorkspaceRole } from '../middleware/rbacMiddleware.js';
 
@@ -35,5 +39,10 @@ router
   .route('/:workspaceId/members/:userId')
   .patch(requireWorkspaceRole('Owner'), updateMemberRole)
   .delete(requireWorkspaceRole(), removeMember);
+
+router
+  .route('/:workspaceId/projects')
+  .post(requireWorkspaceRole('Owner', 'Admin'), createProject)
+  .get(requireWorkspaceRole(), getWorkspaceProjects);
 
 export default router;
