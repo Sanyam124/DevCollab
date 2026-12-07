@@ -1,6 +1,8 @@
 import Task from '../models/Task.js';
+import Notification from '../models/Notification.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
+import { getIO } from '../sockets/socketHandler.js';
 
 const VALID_STATUSES = ['To Do', 'In Progress', 'In Review', 'Done'];
 
@@ -9,6 +11,34 @@ const populateTask = (doc) =>
     { path: 'assignedTo', select: 'name email avatar' },
     { path: 'createdBy', select: 'name email' },
   ]);
+
+const emitToProject = (projectId, event, payload) => {
+  const io = getIO();
+  if (io) {
+    io.to(`project:${projectId}`).emit(event, payload);
+  }
+  
+};
+
+const notifyAssignee = async ({ recipientId, sender, task, type, message }) => {
+  if (!recipientId || recipientId.toString() === sender._id.toString()) return;
+
+  const notification = await Notification.create({
+    recipientId,
+    senderId: sender._id,
+    type,
+    message,
+    projectId: task.projectId,
+    taskId: task._id,
+  });
+
+  await notification.populate('senderId', 'name email');
+
+  const io = getIO();
+  if (io) {
+    io.to(`user:${recipientId}`).emit('notification:new', { notification });
+  }
+};
 
 // @desc    Create a new task in a project
 // @route   POST /api/projects/:projectId/tasks
@@ -25,7 +55,6 @@ export const createTask = asyncHandler(async (req, res) => {
     throw new ApiError(400, `Invalid status. Must be one of: ${VALID_STATUSES.join(', ')}`);
   }
 
-  // Verify assignee belongs to this workspace (if provided)
   if (assignedTo) {
     const isMember = req.workspace.members.some(
       (m) => m.user.toString() === assignedTo.toString()
@@ -54,6 +83,18 @@ export const createTask = asyncHandler(async (req, res) => {
   });
 
   await populateTask(task);
+
+  emitToProject(task.projectId, 'task:created', { task });
+
+  if (assignedTo) {
+    await notifyAssignee({
+      recipientId: assignedTo,
+      sender: req.user,
+      task,
+      type: 'TASK_ASSIGNED',
+      message: `${req.user.name} assigned you "${task.title}"`,
+    });
+  }
 
   res.status(201).json({
     success: true,
@@ -92,6 +133,8 @@ export const updateTask = asyncHandler(async (req, res) => {
     'subtasks',
   ];
 
+  const previousAssignee = req.task.assignedTo?.toString() || null;
+
   if (req.body.assignedTo) {
     const isMember = req.workspace.members.some(
       (m) => m.user.toString() === req.body.assignedTo.toString()
@@ -111,6 +154,19 @@ export const updateTask = asyncHandler(async (req, res) => {
   await req.task.save();
   await populateTask(req.task);
 
+  emitToProject(req.task.projectId, 'task:updated', { task: req.task });
+
+  const newAssignee = req.task.assignedTo?._id?.toString() || null;
+  if (newAssignee && newAssignee !== previousAssignee) {
+    await notifyAssignee({
+      recipientId: newAssignee,
+      sender: req.user,
+      task: req.task,
+      type: 'TASK_ASSIGNED',
+      message: `${req.user.name} assigned you "${req.task.title}"`,
+    });
+  }
+
   res.status(200).json({
     success: true,
     task: req.task,
@@ -127,6 +183,7 @@ export const moveTask = asyncHandler(async (req, res) => {
     throw new ApiError(400, `Status must be one of: ${VALID_STATUSES.join(', ')}`);
   }
 
+  const previousStatus = req.task.status;
   req.task.status = status;
   if (typeof order === 'number') {
     req.task.order = order;
@@ -134,6 +191,18 @@ export const moveTask = asyncHandler(async (req, res) => {
 
   await req.task.save();
   await populateTask(req.task);
+
+  emitToProject(req.task.projectId, 'task:moved', { task: req.task });
+
+  if (req.task.assignedTo && previousStatus !== status) {
+    await notifyAssignee({
+      recipientId: req.task.assignedTo._id,
+      sender: req.user,
+      task: req.task,
+      type: 'TASK_UPDATED',
+      message: `${req.user.name} moved "${req.task.title}" to ${status}`,
+    });
+  }
 
   res.status(200).json({
     success: true,
@@ -152,7 +221,12 @@ export const deleteTask = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Only workspace Owner/Admin or the task creator can delete this task');
   }
 
+  const projectId = req.task.projectId;
+  const taskId = req.task._id;
+
   await req.task.deleteOne();
+
+  emitToProject(projectId, 'task:deleted', { taskId });
 
   res.status(200).json({
     success: true,

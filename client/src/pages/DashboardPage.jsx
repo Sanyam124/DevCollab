@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { workspaceService } from '../services/workspaceService';
 import { projectService } from '../services/projectService';
+import NotificationBell from '../components/NotificationBell';
 
 const ROLE_STYLES = {
   Owner: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
@@ -177,6 +178,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex items-center gap-4">
+          <NotificationBell />
           <div className="text-right">
             <p className="text-sm font-medium text-white">{user?.name}</p>
             <p className="text-xs text-slate-400">{user?.email}</p>

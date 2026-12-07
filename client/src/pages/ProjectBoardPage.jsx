@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { projectService } from '../services/projectService';
 import { taskService } from '../services/taskService';
 import { workspaceService } from '../services/workspaceService';
+import { useSocket } from '../context/SocketContext';
 import TaskDetailModal from '../components/TaskDetailModal';
+import NotificationBell from '../components/NotificationBell';
 
 const COLUMNS = ['To Do', 'In Progress', 'In Review', 'Done'];
 
@@ -15,6 +17,7 @@ const PRIORITY_BADGE = {
 
 export default function ProjectBoardPage() {
   const { projectId } = useParams();
+  const { socket } = useSocket();
 
   const [project, setProject] = useState(null);
   const [members, setMembers] = useState([]);
@@ -26,6 +29,7 @@ export default function ProjectBoardPage() {
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState('Medium');
   const [assignedTo, setAssignedTo] = useState('');
+  const [dueDate, setDueDate] = useState('');
   const [creating, setCreating] = useState(false);
 
   // Drag & modal state
@@ -55,6 +59,38 @@ export default function ProjectBoardPage() {
     loadBoard();
   }, [projectId]);
 
+  // Real-time Kanban synchronization via Socket.IO
+  useEffect(() => {
+    if (!socket || !projectId) return;
+
+    socket.emit('join_project', projectId);
+
+    const onCreated = ({ task }) => {
+      setTasks((prev) => (prev.some((t) => t._id === task._id) ? prev : [...prev, task]));
+    };
+
+    const onUpdated = ({ task }) => {
+      setTasks((prev) => prev.map((t) => (t._id === task._id ? task : t)));
+    };
+
+    const onDeleted = ({ taskId }) => {
+      setTasks((prev) => prev.filter((t) => t._id !== taskId));
+    };
+
+    socket.on('task:created', onCreated);
+    socket.on('task:updated', onUpdated);
+    socket.on('task:moved', onUpdated);
+    socket.on('task:deleted', onDeleted);
+
+    return () => {
+      socket.emit('leave_project', projectId);
+      socket.off('task:created', onCreated);
+      socket.off('task:updated', onUpdated);
+      socket.off('task:moved', onUpdated);
+      socket.off('task:deleted', onDeleted);
+    };
+  }, [socket, projectId]);
+
   const handleCreateTask = async (e) => {
     e.preventDefault();
     if (!title.trim()) return;
@@ -65,11 +101,15 @@ export default function ProjectBoardPage() {
         title,
         priority,
         assignedTo: assignedTo || null,
+        dueDate: dueDate || null,
       });
-      setTasks((prev) => [...prev, data.task]);
+      setTasks((prev) =>
+        prev.some((t) => t._id === data.task._id) ? prev : [...prev, data.task]
+      );
       setTitle('');
       setPriority('Medium');
       setAssignedTo('');
+      setDueDate('');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create task');
     } finally {
@@ -143,8 +183,11 @@ export default function ProjectBoardPage() {
             </p>
           </div>
         </div>
-        <div className="text-xs text-slate-400">
-          {tasks.filter((t) => t.status === 'Done').length} / {tasks.length} tasks done
+        <div className="flex items-center gap-4">
+          <span className="text-xs text-slate-400">
+            {tasks.filter((t) => t.status === 'Done').length} / {tasks.length} tasks done
+          </span>
+          <NotificationBell />
         </div>
       </header>
 
@@ -189,6 +232,13 @@ export default function ProjectBoardPage() {
               </option>
             ))}
           </select>
+          <input
+            type="date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+            title="Due Date (optional)"
+            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none"
+          />
           <button
             type="submit"
             disabled={creating}
@@ -252,11 +302,29 @@ export default function ProjectBoardPage() {
                         <span>
                           {task.assignedTo ? `Assigned: ${task.assignedTo.name}` : 'Unassigned'}
                         </span>
-                        {task.subtasks?.length > 0 && (
-                          <span>
-                            {task.subtasks.filter((s) => s.completed).length}/{task.subtasks.length}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {task.dueDate && (
+                            <span
+                              className={
+                                task.status !== 'Done' &&
+                                new Date(task.dueDate) < new Date(new Date().toDateString())
+                                  ? 'text-rose-400 font-medium'
+                                  : 'text-slate-400'
+                              }
+                            >
+                              {new Date(task.dueDate).toLocaleDateString(undefined, {
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </span>
+                          )}
+                          {task.subtasks?.length > 0 && (
+                            <span>
+                              {task.subtasks.filter((s) => s.completed).length}/
+                              {task.subtasks.length}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
