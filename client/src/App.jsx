@@ -4,6 +4,7 @@ import { GuestRoute, ProtectedRoute } from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
+import ProjectBoardPage from './pages/ProjectBoardPage';
 
 function App() {
   return (
@@ -19,6 +20,7 @@ function App() {
           {/* Private routes requiring valid session */}
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/projects/:projectId" element={<ProjectBoardPage />} />
           </Route>
 
           {/* Fallback */}

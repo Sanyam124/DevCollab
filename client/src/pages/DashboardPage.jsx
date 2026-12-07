@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { workspaceService } from '../services/workspaceService';
+import { projectService } from '../services/projectService';
 
 const ROLE_STYLES = {
   Owner: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
@@ -26,6 +28,12 @@ export default function DashboardPage() {
   const [inviteRole, setInviteRole] = useState('Member');
   const [inviting, setInviting] = useState(false);
 
+  // Projects inside active workspace
+  const [projects, setProjects] = useState([]);
+  const [projectName, setProjectName] = useState('');
+  const [projectPriority, setProjectPriority] = useState('Medium');
+  const [creatingProject, setCreatingProject] = useState(false);
+
   useEffect(() => {
     workspaceService
       .getAll()
@@ -38,6 +46,18 @@ export default function DashboardPage() {
       .catch((err) => setError(err.response?.data?.message || 'Failed to load workspaces'))
       .finally(() => setLoading(false));
   }, []);
+
+  // Load projects whenever active workspace changes
+  useEffect(() => {
+    if (!activeId) {
+      setProjects([]);
+      return;
+    }
+    projectService
+      .getByWorkspace(activeId)
+      .then((data) => setProjects(data.projects))
+      .catch(() => setProjects([]));
+  }, [activeId]);
 
   const activeWorkspace = workspaces.find((w) => w._id === activeId) || null;
   const myMember = activeWorkspace?.members.find((m) => m.user?._id === user?._id);
@@ -122,6 +142,26 @@ export default function DashboardPage() {
       setActiveId(remaining[0]?._id || null);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to delete workspace');
+    }
+  };
+
+  const handleCreateProject = async (e) => {
+    e.preventDefault();
+    if (!activeWorkspace || !projectName.trim()) return;
+    setError('');
+    setCreatingProject(true);
+    try {
+      const data = await projectService.create(activeWorkspace._id, {
+        name: projectName,
+        priority: projectPriority,
+      });
+      setProjects((prev) => [data.project, ...prev]);
+      setProjectName('');
+      setProjectPriority('Medium');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to create project');
+    } finally {
+      setCreatingProject(false);
     }
   };
 
@@ -258,6 +298,82 @@ export default function DashboardPage() {
                   >
                     Delete Workspace
                   </button>
+                )}
+              </div>
+
+              {/* Projects Section */}
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-white">
+                    Projects ({projects.length})
+                  </h2>
+                </div>
+
+                {canManageMembers && (
+                  <form onSubmit={handleCreateProject} className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      value={projectName}
+                      onChange={(e) => setProjectName(e.target.value)}
+                      placeholder="New project name (e.g. ReCircle)"
+                      className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                    />
+                    <select
+                      value={projectPriority}
+                      onChange={(e) => setProjectPriority(e.target.value)}
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:outline-none"
+                    >
+                      <option value="Low">Low</option>
+                      <option value="Medium">Medium</option>
+                      <option value="High">High</option>
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={creatingProject}
+                      className="rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 px-4 py-2 text-sm font-semibold text-white transition cursor-pointer"
+                    >
+                      {creatingProject ? 'Creating...' : '+ New Project'}
+                    </button>
+                  </form>
+                )}
+
+                {projects.length === 0 ? (
+                  <p className="text-sm text-slate-500">
+                    No projects in this workspace yet.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {projects.map((proj) => (
+                      <Link
+                        key={proj._id}
+                        to={`/projects/${proj._id}`}
+                        className="rounded-xl border border-slate-800 bg-slate-950/60 hover:border-indigo-500/60 p-4 transition block space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold text-sm text-white truncate">{proj.name}</p>
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                            {proj.priority}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full bg-indigo-500 transition-all"
+                            style={{ width: `${proj.progress || 0}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-slate-400">
+                          <span>
+                            {proj.completedTasks || 0}/{proj.totalTasks || 0} tasks
+                          </span>
+                          <span className="text-indigo-400 font-medium">
+                            {proj.progress || 0}% · Open Board →
+                          </span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
                 )}
               </div>
 
