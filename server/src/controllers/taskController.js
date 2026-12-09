@@ -1,5 +1,6 @@
 import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
+import ActivityLog from '../models/ActivityLog.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { getIO } from '../sockets/socketHandler.js';
@@ -84,6 +85,14 @@ export const createTask = asyncHandler(async (req, res) => {
 
   await populateTask(task);
 
+  await ActivityLog.create({
+    projectId: task.projectId,
+    taskId: task._id,
+    userId: req.user._id,
+    action: 'TASK_CREATED',
+    description: `${req.user.name} created "${task.title}" in ${task.status}`,
+  });
+
   emitToProject(task.projectId, 'task:created', { task });
 
   if (assignedTo) {
@@ -154,6 +163,14 @@ export const updateTask = asyncHandler(async (req, res) => {
   await req.task.save();
   await populateTask(req.task);
 
+  await ActivityLog.create({
+    projectId: req.task.projectId,
+    taskId: req.task._id,
+    userId: req.user._id,
+    action: 'TASK_UPDATED',
+    description: `${req.user.name} updated "${req.task.title}"`,
+  });
+
   emitToProject(req.task.projectId, 'task:updated', { task: req.task });
 
   const newAssignee = req.task.assignedTo?._id?.toString() || null;
@@ -192,6 +209,16 @@ export const moveTask = asyncHandler(async (req, res) => {
   await req.task.save();
   await populateTask(req.task);
 
+  if (previousStatus !== status) {
+    await ActivityLog.create({
+      projectId: req.task.projectId,
+      taskId: req.task._id,
+      userId: req.user._id,
+      action: 'TASK_MOVED',
+      description: `${req.user.name} moved "${req.task.title}" from ${previousStatus} to ${status}`,
+    });
+  }
+
   emitToProject(req.task.projectId, 'task:moved', { task: req.task });
 
   if (req.task.assignedTo && previousStatus !== status) {
@@ -223,8 +250,17 @@ export const deleteTask = asyncHandler(async (req, res) => {
 
   const projectId = req.task.projectId;
   const taskId = req.task._id;
+  const taskTitle = req.task.title;
 
   await req.task.deleteOne();
+
+  await ActivityLog.create({
+    projectId,
+    taskId,
+    userId: req.user._id,
+    action: 'TASK_DELETED',
+    description: `${req.user.name} deleted "${taskTitle}"`,
+  });
 
   emitToProject(projectId, 'task:deleted', { taskId });
 

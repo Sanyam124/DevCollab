@@ -13,6 +13,9 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
+// Trust reverse proxy headers (required for secure cookies on Render/Railway)
+app.set('trust proxy', 1);
+
 // 1. Security & HTTP headers
 app.use(helmet());
 

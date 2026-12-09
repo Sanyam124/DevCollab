@@ -29,8 +29,9 @@ export default function DashboardPage() {
   const [inviteRole, setInviteRole] = useState('Member');
   const [inviting, setInviting] = useState(false);
 
-  // Projects inside active workspace
+  // Projects & Analytics inside active workspace
   const [projects, setProjects] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [projectName, setProjectName] = useState('');
   const [projectPriority, setProjectPriority] = useState('Medium');
   const [creatingProject, setCreatingProject] = useState(false);
@@ -48,16 +49,22 @@ export default function DashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Load projects whenever active workspace changes
+  // Load projects & analytics whenever active workspace changes
   useEffect(() => {
     if (!activeId) {
       setProjects([]);
+      setAnalytics(null);
       return;
     }
     projectService
       .getByWorkspace(activeId)
       .then((data) => setProjects(data.projects))
       .catch(() => setProjects([]));
+
+    workspaceService
+      .getAnalytics(activeId)
+      .then((data) => setAnalytics(data.analytics))
+      .catch(() => setAnalytics(null));
   }, [activeId]);
 
   const activeWorkspace = workspaces.find((w) => w._id === activeId) || null;
@@ -302,6 +309,67 @@ export default function DashboardPage() {
                   </button>
                 )}
               </div>
+
+              {/* Workspace Analytics Cards */}
+              {analytics && (
+                <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-4">
+                  <h2 className="text-sm font-semibold text-white">Workspace Analytics</h2>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                      <p className="text-[11px] text-slate-400">Projects</p>
+                      <p className="text-xl font-bold text-white mt-0.5">{analytics.totalProjects}</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                      <p className="text-[11px] text-slate-400">Total Tasks</p>
+                      <p className="text-xl font-bold text-white mt-0.5">{analytics.totalTasks}</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                      <p className="text-[11px] text-slate-400">Completed</p>
+                      <p className="text-xl font-bold text-emerald-400 mt-0.5">{analytics.completedTasks}</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                      <p className="text-[11px] text-slate-400">Pending</p>
+                      <p className="text-xl font-bold text-amber-400 mt-0.5">{analytics.pendingTasks}</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                      <p className="text-[11px] text-slate-400">Overdue</p>
+                      <p className="text-xl font-bold text-rose-400 mt-0.5">{analytics.overdueTasks}</p>
+                    </div>
+                  </div>
+
+                  {analytics.memberContributions.length > 0 && (
+                    <div className="pt-2">
+                      <p className="text-xs font-medium text-slate-400 mb-2">
+                        Team Contributions (Completed / Assigned)
+                      </p>
+                      <div className="space-y-2">
+                        {analytics.memberContributions.map((mc) => {
+                          const pct =
+                            mc.assignedTasks > 0
+                              ? Math.round((mc.completedTasks / mc.assignedTasks) * 100)
+                              : 0;
+                          return (
+                            <div key={mc._id} className="text-xs">
+                              <div className="flex justify-between text-slate-300 mb-1">
+                                <span>{mc.name}</span>
+                                <span>
+                                  {mc.completedTasks}/{mc.assignedTasks} ({pct}%)
+                                </span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                                <div
+                                  className="h-full bg-emerald-500"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Projects Section */}
               <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-4">

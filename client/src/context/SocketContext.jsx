@@ -28,8 +28,9 @@ export const SocketProvider = ({ children }) => {
       })
       .catch(() => {});
 
-    // Connect Socket.IO (cookies are sent automatically via same-origin proxy)
-    const newSocket = io('/', {
+    // Connect Socket.IO (uses VITE_API_URL in production, or same-origin proxy in dev)
+    const socketUrl = import.meta.env.VITE_API_URL || '/';
+    const newSocket = io(socketUrl, {
       withCredentials: true,
     });
 

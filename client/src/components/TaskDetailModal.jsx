@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { taskService } from '../services/taskService';
+import { useSocket } from '../context/SocketContext';
 
 export default function TaskDetailModal({ task, members, onClose, onSave, onDelete }) {
+  const { socket } = useSocket();
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description || '');
   const [status, setStatus] = useState(task.status);
@@ -12,6 +15,45 @@ export default function TaskDetailModal({ task, members, onClose, onSave, onDele
   const [subtasks, setSubtasks] = useState(task.subtasks || []);
   const [newSubtask, setNewSubtask] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Comments state
+  const [comments, setComments] = useState([]);
+  const [commentText, setCommentText] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
+
+  useEffect(() => {
+    taskService
+      .getComments(task._id)
+      .then((data) => setComments(data.comments))
+      .catch(() => {});
+  }, [task._id]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onCommentAdded = ({ taskId, comment }) => {
+      if (taskId !== task._id) return;
+      setComments((prev) =>
+        prev.some((c) => c._id === comment._id) ? prev : [...prev, comment]
+      );
+    };
+    socket.on('comment:added', onCommentAdded);
+    return () => socket.off('comment:added', onCommentAdded);
+  }, [socket, task._id]);
+
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+    setPostingComment(true);
+    try {
+      const data = await taskService.addComment(task._id, commentText);
+      setComments((prev) =>
+        prev.some((c) => c._id === data.comment._id) ? prev : [...prev, data.comment]
+      );
+      setCommentText('');
+    } finally {
+      setPostingComment(false);
+    }
+  };
 
   const handleAddSubtask = () => {
     if (!newSubtask.trim()) return;
@@ -217,6 +259,52 @@ export default function TaskDetailModal({ task, members, onClose, onSave, onDele
             </div>
           </div>
         </form>
+
+        {/* Comments Section */}
+        <div className="mt-6 pt-5 border-t border-slate-800 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-white">
+              Comments ({comments.length})
+            </h3>
+            <span className="text-[11px] text-slate-400">Tip: use @Name to mention</span>
+          </div>
+
+          <div className="space-y-2 max-h-44 overflow-y-auto">
+            {comments.length === 0 ? (
+              <p className="text-xs text-slate-500">No comments yet.</p>
+            ) : (
+              comments.map((c) => (
+                <div
+                  key={c._id}
+                  className="rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center justify-between text-slate-400 mb-1">
+                    <span className="font-semibold text-slate-200">{c.userId?.name}</span>
+                    <span>{new Date(c.createdAt).toLocaleString()}</span>
+                  </div>
+                  <p className="text-slate-300 leading-relaxed">{c.content}</p>
+                </div>
+              ))
+            )}
+          </div>
+
+          <form onSubmit={handleAddComment} className="flex gap-2">
+            <input
+              type="text"
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              placeholder="Write a comment (e.g. @Rahul please review)..."
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={postingComment}
+              className="rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            >
+              {postingComment ? 'Posting...' : 'Post'}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import {
   createProject,
   getWorkspaceProjects,
 } from '../controllers/projectController.js';
+import { getWorkspaceAnalytics } from '../controllers/analyticsController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { requireWorkspaceRole } from '../middleware/rbacMiddleware.js';
 
@@ -44,5 +45,7 @@ router
   .route('/:workspaceId/projects')
   .post(requireWorkspaceRole('Owner', 'Admin'), createProject)
   .get(requireWorkspaceRole(), getWorkspaceProjects);
+
+router.get('/:workspaceId/analytics', requireWorkspaceRole(), getWorkspaceAnalytics);
 
 export default router;

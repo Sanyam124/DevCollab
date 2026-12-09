@@ -1,5 +1,7 @@
 import Project from '../models/Project.js';
 import Task from '../models/Task.js';
+import ActivityLog from '../models/ActivityLog.js';
+import Comment from '../models/Comment.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 
@@ -117,11 +119,31 @@ export const updateProject = asyncHandler(async (req, res) => {
 // @route   DELETE /api/projects/:projectId
 // @access  Private (Owner, Admin)
 export const deleteProject = asyncHandler(async (req, res) => {
-  await Task.deleteMany({ projectId: req.project._id });
+  await Promise.all([
+    Task.deleteMany({ projectId: req.project._id }),
+    Comment.deleteMany({ projectId: req.project._id }),
+    ActivityLog.deleteMany({ projectId: req.project._id }),
+  ]);
   await req.project.deleteOne();
 
   res.status(200).json({
     success: true,
     message: 'Project and its tasks deleted successfully',
+  });
+});
+
+// @desc    Get recent activity logs for a project
+// @route   GET /api/projects/:projectId/activities
+// @access  Private (Workspace Member+)
+export const getProjectActivities = asyncHandler(async (req, res) => {
+  const activities = await ActivityLog.find({ projectId: req.project._id })
+    .populate('userId', 'name email')
+    .sort({ createdAt: -1 })
+    .limit(30);
+
+  res.status(200).json({
+    success: true,
+    count: activities.length,
+    activities,
   });
 });

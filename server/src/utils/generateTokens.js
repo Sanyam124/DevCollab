@@ -21,10 +21,12 @@ export const hashToken = (token) => {
   return crypto.createHash('sha256').update(token).digest('hex');
 };
 
+const isProd = () => process.env.NODE_ENV === 'production';
+
 const getCookieOptions = (maxAgeMs) => ({
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax',
+  secure: isProd(),
+  sameSite: isProd() ? 'none' : 'lax',
   maxAge: maxAgeMs,
 });
 
@@ -36,8 +38,8 @@ export const setAuthCookies = (res, accessToken, refreshToken) => {
 export const clearAuthCookies = (res) => {
   const clearOpts = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isProd(),
+    sameSite: isProd() ? 'none' : 'lax',
   };
   res.clearCookie('accessToken', clearOpts);
   res.clearCookie('refreshToken', clearOpts);

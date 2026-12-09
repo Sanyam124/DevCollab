@@ -17,4 +17,8 @@ export const projectService = {
     const res = await api.delete(`/projects/${projectId}`);
     return res.data;
   },
+  getActivities: async (projectId) => {
+    const res = await api.get(`/projects/${projectId}/activities`);
+    return res.data;
+  },
 };

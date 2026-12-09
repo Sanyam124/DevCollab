@@ -37,6 +37,11 @@ export default function ProjectBoardPage() {
   const [dragOverCol, setDragOverCol] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
 
+  // Activity log drawer state
+  const [showActivities, setShowActivities] = useState(false);
+  const [activities, setActivities] = useState([]);
+  const [loadingActivities, setLoadingActivities] = useState(false);
+
   useEffect(() => {
     const loadBoard = async () => {
       try {
@@ -157,6 +162,20 @@ export default function ProjectBoardPage() {
     setSelectedTask(null);
   };
 
+  const toggleActivities = async () => {
+    const next = !showActivities;
+    setShowActivities(next);
+    if (next) {
+      setLoadingActivities(true);
+      try {
+        const data = await projectService.getActivities(projectId);
+        setActivities(data.activities);
+      } finally {
+        setLoadingActivities(false);
+      }
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center">
@@ -183,10 +202,16 @@ export default function ProjectBoardPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <span className="text-xs text-slate-400">
             {tasks.filter((t) => t.status === 'Done').length} / {tasks.length} tasks done
           </span>
+          <button
+            onClick={toggleActivities}
+            className="rounded-lg border border-slate-700 hover:border-slate-500 px-3 py-1.5 text-sm text-slate-200 transition cursor-pointer"
+          >
+            {showActivities ? 'Hide Activity' : 'Activity Log'}
+          </button>
           <NotificationBell />
         </div>
       </header>
@@ -195,6 +220,30 @@ export default function ProjectBoardPage() {
         {error && (
           <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-300">
             {error}
+          </div>
+        )}
+
+        {showActivities && (
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Recent Project Activity
+            </h2>
+            {loadingActivities ? (
+              <p className="text-xs text-slate-400">Loading activity...</p>
+            ) : activities.length === 0 ? (
+              <p className="text-xs text-slate-500">No activity recorded yet.</p>
+            ) : (
+              <div className="max-h-44 overflow-y-auto divide-y divide-slate-800">
+                {activities.map((a) => (
+                  <div key={a._id} className="py-2 flex items-center justify-between text-xs gap-4">
+                    <span className="text-slate-200">{a.description}</span>
+                    <span className="text-slate-500 shrink-0">
+                      {new Date(a.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

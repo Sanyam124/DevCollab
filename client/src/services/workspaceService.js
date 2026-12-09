@@ -25,4 +25,8 @@ export const workspaceService = {
     const res = await api.delete(`/workspaces/${workspaceId}/members/${userId}`);
     return res.data;
   },
+  getAnalytics: async (workspaceId) => {
+    const res = await api.get(`/workspaces/${workspaceId}/analytics`);
+    return res.data;
+  },
 };

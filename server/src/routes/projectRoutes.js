@@ -3,6 +3,7 @@ import {
   getProjectById,
   updateProject,
   deleteProject,
+  getProjectActivities,
 } from '../controllers/projectController.js';
 import { createTask, getProjectTasks } from '../controllers/taskController.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -22,5 +23,7 @@ router
   .route('/:projectId/tasks')
   .post(requireProjectAccess(), createTask)
   .get(requireProjectAccess(), getProjectTasks);
+
+router.get('/:projectId/activities', requireProjectAccess(), getProjectActivities);
 
 export default router;
