@@ -187,36 +187,36 @@ export default function ProjectBoardPage() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       {/* Header */}
-      <header className="border-b border-slate-800 bg-slate-900/60 px-6 py-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+      <header className="border-b border-slate-800 bg-slate-900/60 px-4 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <Link
             to="/dashboard"
-            className="rounded-lg border border-slate-700 hover:border-slate-500 px-3 py-1.5 text-xs text-slate-300"
+            className="rounded-lg border border-slate-700 hover:border-slate-500 px-2.5 sm:px-3 py-1.5 text-xs text-slate-300 shrink-0"
           >
-            ← Dashboard
+            ← Back
           </Link>
-          <div>
-            <h1 className="text-xl font-bold text-white">{project?.name}</h1>
-            <p className="text-xs text-slate-400">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-white truncate">{project?.name}</h1>
+            <p className="text-xs text-slate-400 truncate hidden sm:block">
               {project?.description || 'Drag and drop tasks across columns'}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-slate-400">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <span className="text-xs text-slate-400 hidden sm:inline">
             {tasks.filter((t) => t.status === 'Done').length} / {tasks.length} tasks done
           </span>
           <button
             onClick={toggleActivities}
-            className="rounded-lg border border-slate-700 hover:border-slate-500 px-3 py-1.5 text-sm text-slate-200 transition cursor-pointer"
+            className="rounded-lg border border-slate-700 hover:border-slate-500 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm text-slate-200 transition cursor-pointer"
           >
-            {showActivities ? 'Hide Activity' : 'Activity Log'}
+            {showActivities ? 'Hide Activity' : 'Activity'}
           </button>
           <NotificationBell />
         </div>
       </header>
 
-      <div className="max-w-7xl w-full mx-auto p-6 space-y-6 flex-1">
+      <div className="max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-4 sm:space-y-6 flex-1">
         {error && (
           <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-300">
             {error}
@@ -312,7 +312,7 @@ export default function ProjectBoardPage() {
                 }}
                 onDragLeave={() => setDragOverCol(null)}
                 onDrop={() => handleDrop(col)}
-                className={`rounded-2xl border p-4 min-h-[420px] flex flex-col transition ${
+                className={`rounded-2xl border p-4 min-h-[220px] lg:min-h-[420px] flex flex-col transition ${
                   isOver
                     ? 'border-indigo-500 bg-indigo-500/10'
                     : 'border-slate-800 bg-slate-900/50'

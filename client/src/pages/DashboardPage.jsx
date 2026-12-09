@@ -176,23 +176,23 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       {/* Top Bar */}
-      <header className="border-b border-slate-800 bg-slate-900/60 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="text-xl font-bold text-white">DevCollab</span>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+      <header className="border-b border-slate-800 bg-slate-900/60 px-4 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <span className="text-lg sm:text-xl font-bold text-white">DevCollab</span>
+          <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
             Workspaces
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
           <NotificationBell />
-          <div className="text-right">
+          <div className="text-right hidden sm:block">
             <p className="text-sm font-medium text-white">{user?.name}</p>
             <p className="text-xs text-slate-400">{user?.email}</p>
           </div>
           <button
             onClick={logout}
-            className="rounded-lg border border-slate-700 hover:border-slate-500 px-3.5 py-1.5 text-sm text-slate-200 transition cursor-pointer"
+            className="rounded-lg border border-slate-700 hover:border-slate-500 px-3 py-1.5 text-xs sm:text-sm text-slate-200 transition cursor-pointer"
           >
             Logout
           </button>
@@ -200,7 +200,7 @@ export default function DashboardPage() {
       </header>
 
       {/* Main Content */}
-      <div className="flex-1 max-w-6xl w-full mx-auto p-6 grid grid-cols-1 md:grid-cols-12 gap-6">
+      <div className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6">
         {/* Left Sidebar: Workspace List & Create Form */}
         <aside className="md:col-span-4 space-y-6">
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
@@ -283,7 +283,7 @@ export default function DashboardPage() {
           ) : (
             <>
               {/* Workspace Header Card */}
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 flex items-start justify-between gap-4">
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-3">
                     <h1 className="text-2xl font-bold text-white">{activeWorkspace.name}</h1>
@@ -497,14 +497,14 @@ export default function DashboardPage() {
                     return (
                       <div
                         key={memberUser?._id}
-                        className="py-3 flex items-center justify-between gap-4"
+                        className="py-3 flex flex-wrap items-center justify-between gap-3"
                       >
-                        <div>
-                          <p className="text-sm font-medium text-white">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-white truncate">
                             {memberUser?.name}{' '}
                             {isSelf && <span className="text-xs text-slate-400">(You)</span>}
                           </p>
-                          <p className="text-xs text-slate-400">{memberUser?.email}</p>
+                          <p className="text-xs text-slate-400 truncate">{memberUser?.email}</p>
                         </div>
 
                         <div className="flex items-center gap-2">
